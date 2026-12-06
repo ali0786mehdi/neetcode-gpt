@@ -31,36 +31,13 @@ class GPT(nn.Module):
         self.vocab_projection = nn.Linear(model_dim, vocab_size)
 
     def forward(self, context: TensorType[int]) -> TensorType[float]:
-        torch.manual_seed(0)
-        # 1. Add token embeddings + position embeddings (use torch.arange for positions)
-        # 2. Pass through transformer blocks
-        # 3. Apply final LayerNorm, then project to vocab_size
-        # 4. Return logits rounded to 4 decimal places (no softmax)
-        batch_size, seq_len = context.shape
+        return torch.round(self.logits(context) * 10000) / 10000
 
-    # Position indices
-        positions = torch.arange(seq_len, device=context.device)
-
-    # Embeddings
-        token_embeddings = self.token_embedding(context)
-        position_embeddings = self.position_embedding(positions)
-
-    # Add token and position embeddings
-        x = token_embeddings + position_embeddings
-
-    # Transformer blocks
-        x = self.blocks(x)
-
-    # Final layer normalization
-        x = self.final_norm(x)
-
-    # Vocabulary projection
-        logits = self.vocab_projection(x)
-
-    # Round to 4 decimal places
-        logits = torch.round(logits * 10000) / 10000
-
-        return logits
+    def logits(self, context: TensorType[int]) -> TensorType[float]:
+        """Return differentiable vocabulary scores for next-token training."""
+        positions = torch.arange(context.size(1), device=context.device)
+        x = self.token_embedding(context) + self.position_embedding(positions)
+        return self.vocab_projection(self.final_norm(self.blocks(x)))
 
     # Do NOT modify the code below this line
     class TransformerBlock(nn.Module):
@@ -84,7 +61,7 @@ class GPT(nn.Module):
                     context_length, attention_dim = k.shape[1], k.shape[2]
                     scores = scores / (attention_dim ** 0.5)
 
-                    lower_triangular = torch.tril(torch.ones(context_length, context_length))
+                    lower_triangular = torch.tril(torch.ones(context_length, context_length, device=scores.device))
                     mask = lower_triangular == 0
                     scores = scores.masked_fill(mask, float('-inf'))
                     scores = nn.functional.softmax(scores, dim = 2)
