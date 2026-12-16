@@ -8,10 +8,3 @@ from .neuron import *
 from .backprop import *
 from .multi_layer_backprop import *
 from .mlp import *
-from .weight_init import *
-from .pytorch_basics import *
-from .digit_classifier import *
-from .sentiment import *
-from .training_loop import *
-from .training_diagnostics import *
-from .dead_relu_detector import *
